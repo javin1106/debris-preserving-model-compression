@@ -2,10 +2,10 @@
 
 **Javin Chutani (24117014), Jashan Aneja (24117013)**
 Department of Computer Science and Engineering, Dr B R Ambedkar National Institute of Technology Jalandhar
-Guide: [name]
+Guide: Dr. Shveta Mahajan
 
-*Draft, 8 November 2026. Every number in this draft comes from a run in the project repository; the source file
-for each table is given in its caption. Items marked [verify] or [REF] must be checked or filled in before submission.*
+*Review draft, 16 November 2026. Every number in this paper comes from a run in the project repository; the
+source file for each table is given in its caption.*
 
 ---
 
@@ -39,10 +39,10 @@ dataset, is one such model. It is based on the SegNeXt design [4] and segments 1
 marine debris.
 
 Running such a model on board a satellite would allow the satellite to send down only the scenes that contain
-debris. On-board hardware, however, works at a few watts. ESA's Φ-Sat-1 mission ran a convolutional network on a
-low-power vision processor [REF, verify], and the Edge SpAIce project reports FPGA deployment of models with around
-100 thousand parameters, with a target of 0.5–1 M parameters [7]. MariNeXt has 4.24 M parameters, so it would have
-to be made several times smaller.
+debris. On-board hardware, however, works at a few watts. ESA's Φ-Sat-1 mission ran a convolutional network for
+cloud detection on a low-power vision processor on board a satellite [9], and the Edge SpAIce project is compressing
+segmentation networks for marine litter so that they can run on on-board FPGAs [7]. Such hardware has little memory and power, so it
+matters how far MariNeXt (4.24 M parameters) can be shrunk before debris detection suffers.
 
 Making a model smaller does not reduce accuracy evenly across classes. Classes with few training pixels tend to
 suffer first. In MADOS, marine debris makes up 0.34% of the labelled training pixels, and 99.1% of all training
@@ -81,16 +81,16 @@ recipe includes class-weighted cross-entropy and a copy-paste style augmentation
 Our teacher is their released model.
 
 **Knowledge distillation.** Hinton et al. [5] train a small network to match the softened output distribution of a
-larger one. For dense prediction, distillation is usually applied at every pixel [REF]. Using a teacher's
-predictions on unlabelled data is closely related to pseudo-labelling and self-training in semi-supervised
-segmentation [REF]. We do not convert teacher outputs to hard labels; we use them only as soft targets, weighted by
+larger one. For semantic segmentation, the simplest form applies this loss at every pixel, and later work adds
+structured terms [10]. Using a teacher's predictions on unlabelled data is closely related to pseudo-labelling
+[11] and confidence-thresholded self-training [12] in semi-supervised learning. We do not convert teacher outputs to hard labels; we use them only as soft targets, weighted by
 the teacher's confidence.
 
-**Compression for on-board use.** The Edge SpAIce project [7] distils MariNeXt for FPGA deployment. Our work
-differs in its focus: we measure where debris accuracy breaks under compression, class by class, and we test a
+**Compression for on-board use.** The Edge SpAIce project [7] compresses image-segmentation networks for marine
+litter monitoring and converts them to FPGA firmware with the hls4ml toolchain. Our work differs in its focus: we
+measure where debris accuracy breaks under compression, class by class, and we test a
 distillation term on unlabelled pixels. We do not deploy to an FPGA. For quantization we use standard post-training
-static quantization with integer arithmetic [REF: Jacob et al., CVPR 2018, verify] as implemented in ONNX
-Runtime [8].
+static quantization with integer arithmetic [13] as implemented in ONNX Runtime [8].
 
 ## 3. Data
 
@@ -175,7 +175,7 @@ distillation results in Sections 6.4–6.5 use this variant.
 
 ### 4.4 Training recipe
 
-We use the official MariNeXt training script and settings:
+We use the official MariNeXt training script and settings [2]:
 
 - Adam, learning rate 2 × 10⁻⁴, no weight decay, batch size 5;
 - learning rate multiplied by 0.1 at fixed epochs;
@@ -518,11 +518,11 @@ almost all of the loss. Per-class evaluation is needed to catch this: macro-F1 a
 - **Recipe change.** All students were trained for 160 epochs, double the official recipe. This applies equally to
   all compared settings, but it is a departure from the published recipe.
 - **Incomplete size range.** The ⅛ student was trained only for 80 epochs and with labels only, so the smallest
-  size, the one closest to current FPGA budgets, is not covered by the main experiments.
+  size is not covered by the main experiments.
 - **Teacher choice.** The distillation teacher is the strongest of the five released checkpoints on validation;
   a different teacher might give different results.
 - **Hardware.** Latency was measured on a laptop CPU and GPU, not on satellite hardware. We did not try FPGA
-  deployment, structured pruning, quantization-aware training or feature-level distillation.
+  deployment, structured pruning [6], quantization-aware training or feature-level distillation.
 
 ## 8. Conclusion
 
@@ -543,7 +543,8 @@ The resulting 1.9 MB half-width model runs in about 22 ms per image on one lapto
 
 ## Reproducibility
 
-- **Code and runs.** All code, configuration files and per-run logs are in the project repository [repository URL].
+- **Code and runs.** All code, configuration files and per-run logs are in the project repository,
+  https://github.com/javin1106/debris-preserving-model-compression.
   Each run folder records the resolved configuration, seed, software versions, GPU and the git commit.
 - **Generated tables.** Tables in this paper are copied from files in `results/`, which are generated by scripts
   from the run folders and are not edited by hand.
@@ -552,9 +553,11 @@ The resulting 1.9 MB half-width model runs in about 22 ms per image on one lapto
 
 ## Use of AI tools
 
-[State here, as required by the institute's policy, how AI assistants were used in this project — for example for
-writing code, running and monitoring experiments, and drafting this text — and that the authors checked all
-results and text.]
+An AI coding assistant (Claude, Anthropic, used through Claude Code) was used throughout this project: to write
+and test the code, to launch and monitor training and evaluation runs, to write the scripts that generate the
+result tables, and to draft the text of this paper. The authors defined the project, made the experimental
+decisions recorded in the project log, and checked the results and the text. All numbers come from runs that
+were executed and are traceable in the repository.
 
 ## References
 
@@ -571,17 +574,26 @@ pp. 39–54, 2024.
 
 [5] G. Hinton, O. Vinyals, J. Dean, "Distilling the knowledge in a neural network," arXiv:1503.02531, 2015.
 
-[6] G. Fang et al., "DepGraph: Towards any structural pruning," in *Proc. IEEE/CVF CVPR*, 2023. [cite only if
-pruning is mentioned as future work]
+[6] G. Fang et al., "DepGraph: Towards any structural pruning," in *Proc. IEEE/CVF CVPR*, 2023.
 
-[7] Edge SpAIce project, presentation at the CERN Next Generation Triggers (NGT) meeting, CERN Indico. [verify
-exact title, date and URL]
+[7] Edge SpAIce collaboration (S. Tzelepis, N. Ghielmetti, M. Pierini, S. Summers, et al.), "Edge SpAIce: Enabling on-board data compression
+with machine learning on FPGAs," presentation, Fast Machine Learning for Science conference, Purdue University,
+October 2024, https://indico.cern.ch/event/1387540/contributions/6153601.
 
-[8] ONNX Runtime, Microsoft, https://onnxruntime.ai. [verify citation format required by venue]
+[8] ONNX Runtime, Microsoft, https://onnxruntime.ai (version 1.19.2).
 
-[REF] Missing citations to add and verify:
-- the Φ-Sat-1 on-board CNN mission;
-- pixel-wise distillation for semantic segmentation;
-- self-training / pseudo-labelling for semi-supervised segmentation;
-- B. Jacob et al., "Quantization and training of neural networks for efficient integer-arithmetic-only
-  inference," CVPR 2018.
+[9] G. Giuffrida et al., "The Φ-Sat-1 mission: The first on-board deep neural network demonstrator for satellite
+Earth observation," *IEEE Transactions on Geoscience and Remote Sensing*, vol. 60, 2022.
+
+[10] Y. Liu, K. Chen, C. Liu, Z. Qin, Z. Luo, J. Wang, "Structured knowledge distillation for semantic
+segmentation," in *Proc. IEEE/CVF CVPR*, 2019.
+
+[11] D.-H. Lee, "Pseudo-label: The simple and efficient semi-supervised learning method for deep neural
+networks," ICML Workshop on Challenges in Representation Learning, 2013.
+
+[12] K. Sohn et al., "FixMatch: Simplifying semi-supervised learning with consistency and confidence," in
+*Advances in Neural Information Processing Systems (NeurIPS)*, 2020.
+
+[13] B. Jacob, S. Kligys, B. Chen, M. Zhu, M. Tang, A. Howard, H. Adam, D. Kalenichenko, "Quantization and
+training of neural networks for efficient integer-arithmetic-only inference," in *Proc. IEEE/CVF CVPR*, 2018,
+pp. 2704–2713.
