@@ -41,7 +41,7 @@ ROWS = [("Teacher (released, 5 ckpts)", 1.0, r"p1-A-ckpt\d-envorig-\d{8}-\d{4}$"
         ("¼ debris ×2", 0.25, r"p3-Clong-w0\.25-s\d-\d{8}-\d{4}$", None),
         ("¼ full method", 0.25, r"p3-F2-w0\.25-s\d-\d{8}-\d{4}$", None),
         ("¼ full method + INT8", 0.25, r"p4-H-F2-w0\.25-s\d-qpctends-\d{8}-\d{4}$", "onnx_int8"),
-        ("⅛ labels only (80 rounds)", 0.125, r"p2-B-w0\.125-s\d-\d{8}-\d{4}$", None)]
+        ("⅛ labels only (80 epochs)", 0.125, r"p2-B-w0\.125-s\d-\d{8}-\d{4}$", None)]
 
 
 def runs_for(regex: str):
@@ -126,9 +126,9 @@ def main() -> None:
             if pts:
                 ax.errorbar([p[0] for p in pts], [p[1] for p in pts], yerr=[p[2] for p in pts], fmt=mk + "-",
                             color=col, lw=1.5, ms=7, mec="white", capsize=3, label=name)
-        if "⅛ labels only (80 rounds)" in plot[s]:
-            p = plot[s]["⅛ labels only (80 rounds)"]
-            ax.plot([p[0]], [p[1]], "o", mfc="none", mec=SERIES[0], ms=7, label="⅛ labels only (80 rounds)")
+        if "⅛ labels only (80 epochs)" in plot[s]:
+            p = plot[s]["⅛ labels only (80 epochs)"]
+            ax.plot([p[0]], [p[1]], "o", mfc="none", mec=SERIES[0], ms=7, label="⅛ labels only (80 epochs)")
         ax.set_xscale("log"); ax.set_xlabel("size on disk (MB, log scale)")
         ax.set_title(f"{s} split", color=INK, loc="left")
     axes[0].set_ylabel("Marine Debris F1 (%)")

@@ -73,20 +73,7 @@ sup, sub { font-size: 70%; line-height: 0; }
 
 <div class="cols">
 
-<div class="abstract"><b class="lab">Abstract</b>—Floating marine debris occupies a tiny fraction of the pixels in
-Sentinel-2 imagery, and in the MADOS dataset about 99% of all pixels carry no label. We study how debris detection
-degrades when the MariNeXt segmentation network (4.24 M parameters) is compressed, and whether a teacher network can
-help a smaller student, including on the unlabelled pixels that supervised training ignores. We first reproduce the
-released MariNeXt checkpoints, matching the published test debris F1 of 51.3. Width-scaled students with ½, ¼ and ⅛
-of the channels show that debris and other rare classes lose accuracy far faster than the common water classes. We
-combine class-weighted knowledge distillation on labelled pixels with confidence-weighted distillation on unlabelled
-pixels. Over three seeds, a half-width student (1.13 M parameters) trained in this way reaches a debris F1 of
-60.4 ± 1.8 on validation and 47.8 ± 3.0 on test, against 52.5 ± 5.5 and 41.2 ± 4.7 with labels only; the teacher
-scores 63.9 ± 3.3 and 48.5 ± 4.9. A simple baseline that doubles the debris loss weight matches the method on
-validation (61.1 ± 3.8) but not on test (42.0 ± 0.6), and at quarter width no method differs clearly from label-only
-training. Plain 8-bit post-training quantization also harms debris most (−17.1 F1), whereas percentile calibration
-with the first and last layers kept in floating point limits the loss to −0.7. The resulting 8-bit half-width model
-is a 1.9 MB file and runs in 22 ms per image on one laptop CPU core.</div>
+<div class="abstract"><b class="lab">Abstract</b>—Detecting floating marine debris in Sentinel-2 imagery is challenging because debris occupies a tiny fraction of the pixels, and around 99% of MADOS pixels are unlabelled. This causes extreme class imbalance. MariNeXt has 4.24M parameters, and we investigate whether a teacher can improve a smaller, compressed student, including the unlabelled pixels that supervised training ignores. Student-teacher learning aims to provide additional information on unlabelled pixels so that a compressed model performs better. To verify reproducibility, the released checkpoints match the published debris F1 of 51.3. At half-width (1.13M parameters), the student with knowledge distillation achieved a debris F1 of 60.4 ± 1.8 on validation and 47.8 ± 3.0 on test, compared with 52.5 ± 5.5 and 41.2 ± 4.7 with labelled pixels alone. These results demonstrate the benefit of teacher guidance for debris detection even with a reduced model size. Although doubling the debris loss weight using only labelled pixels achieves 61.1 ± 3.8 on validation, its test score is lower at 42.0 ± 0.6, indicating that the improvement does not transfer to unseen data. Plain 8-bit quantization reduced debris F1 by 17.1 points and macro-F1 by 5.9 points. With the first and last layers in floating point and percentile calibration elsewhere, debris loss is limited to 0.7 points for the teacher and 2.3 points for the half-width student. The final 8-bit half-width model is 1.9 MB and takes 22 ms per image on one laptop CPU core, showing potential for resource-constrained deployment.</div>
 
 <div class="keywords"><b class="lab">Index Terms</b>—knowledge distillation, model compression, semantic
 segmentation, marine debris, Sentinel-2, quantization, sparse labels</div>
@@ -98,12 +85,12 @@ segmentation models to map it together with other sea-surface features [1]. Mari
 dataset, is one such model. It follows the SegNeXt design [2] and segments 15 classes, one of which is marine
 debris.</p>
 <p>Running such a model on board a satellite would allow the satellite to downlink only the scenes that contain
-debris. On-board hardware, however, operates at a few watts. ESA's Φ-Sat-1 mission ran a convolutional network for
+debris. On-board hardware, however, is tightly limited. ESA's Φ-Sat-1 mission ran a convolutional network for
 cloud detection on a low-power vision processor on board a satellite [3], and the Edge SpAIce project is compressing
-segmentation networks for marine litter so that they can run on on-board FPGAs [4]. Such hardware has little memory
+segmentation networks for marine litter so that they can run on FPGAs on board satellites [4]. Such hardware has little memory
 and power, so it matters how far MariNeXt (4.24 M parameters) can be shrunk before debris detection suffers.</p>
-<p>Compression does not reduce accuracy evenly across classes; classes with few training pixels tend to suffer
-first. In MADOS, marine debris makes up 0.34% of the labelled training pixels, and 99.1% of all training pixels have
+<p>Compression may not reduce accuracy evenly across classes: classes with few training pixels may suffer first,
+which we test here. In MADOS, marine debris makes up 0.34% of the labelled training pixels, and 99.1% of all training pixels have
 no label (Section III). A compressed model therefore has little direct evidence to learn debris from. Knowledge
 distillation [5] lets a large teacher pass what it has learned to a smaller student, and with sparse labels the
 teacher can also be run on the unlabelled pixels that supervised training does not use.</p>
@@ -146,8 +133,8 @@ with integer arithmetic [9] as implemented in ONNX Runtime [10].</p>
 <h2>Dataset</h2>
 <p>We use MADOS [1], [11] exactly as distributed, with the official train, validation and test splits and the
 official data loader. Each sample is a 240 × 240 patch with 11 Sentinel-2 bands (442–2186 nm, resampled to 10 m).
-Missing values are replaced by the band mean and each band is standardised with the official constants. Table I
-summarises the splits.</p>
+Missing values are replaced by the band mean and each band is standardized with the official constants. Table I
+summarizes the splits.</p>
 
 <div class="tbl"><div class="cap"><span class="no">TABLE I</span><span class="tt">MADOS Splits and Labels</span></div>
 <table><thead><tr><th></th><th>Train</th><th>Validation</th><th>Test</th></tr></thead><tbody>
@@ -181,7 +168,7 @@ ratios, the 11 input bands and the 15 output classes are unchanged, so model siz
 lists the sizes, counted directly from the built models.</p>
 
 <div class="tbl"><div class="cap"><span class="no">TABLE II</span><span class="tt">Model Sizes (GMACs for one
-11 × 240 × 240 Input; Size of the 32-bit State Dict)</span></div>
+11 × 240 × 240 Input; Size of the 32-bit State Dict; MB = 10<sup>6</sup> bytes)</span></div>
 <table><thead><tr><th>Model</th><th>Width</th><th>Parameters</th><th>GMACs</th><th>Size (MB)</th></tr></thead><tbody>
 <tr><td>Teacher</td><td>1</td><td>4,238,063</td><td>2.243</td><td>17.18</td></tr>
 <tr><td>Student</td><td>½</td><td>1,130,751</td><td>0.600</td><td>4.73</td></tr>
@@ -219,11 +206,13 @@ equals δ if the teacher's top class is debris and 1 otherwise. The total loss i
 the teacher's top class, and α<sub><i>c</i></sub> are the official class weights of the supervised loss. Teacher
 outputs on unlabelled pixels are never turned into hard labels.</p>
 <p>The class weights in (4) and (5) were added after our first runs. Those runs used plain means over pixels, and
-they lowered debris F1 (Section VI-C). The supervised loss weights a debris pixel about ten times more than a water
-pixel (α = 30.5 against 3.1), but a plain mean weights every pixel equally, and about 90% of the teacher's confident
-unlabelled pixels are Marine Water (Section VI-F). The class-weighted variant restores the balance of the supervised
-loss. This is a change from our original plan and we report it as such; all distillation results in Sections VI-D
-and VI-E use it.</p>
+they lowered debris F1 (Section VI-C). We suspect an imbalance as the cause: the supervised loss weights a debris
+pixel about ten times more than a water pixel (α = 30.5 against 3.1), but a plain mean weights every pixel equally,
+and about 90% of the teacher's confident unlabelled pixels are Marine Water (Section VI-F). The class weights in (4)
+and (5) are meant to remove this imbalance. We did not test this explanation on its own: at the same time we also
+changed <i class="v">T</i> from 2 to 1 and λ from 1 to 0.5, so the effect of each change is not separated. These are
+changes from our original plan and we report them as such; all distillation results in Sections VI-D and VI-E use the
+new settings.</p>
 
 <h3>Training Recipe</h3>
 <p>We use the official MariNeXt training script and settings [12]: Adam with learning rate 2 × 10<sup>−4</sup>, no
@@ -246,8 +235,10 @@ zero agreed to about five significant digits, not bit for bit; we did not find t
 
 <h3>Settings Compared</h3>
 <p>All settings in Table III use the same split, bands, recipe, model-selection rule and evaluation code. The
-distillation hyperparameters were fixed after a single-seed pilot at quarter width and were not tuned further. F2
-also up-weights debris in the unlabelled term (δ = 2), so it is not exactly the sum of D2 and E2.</p>
+distillation hyperparameters were not tuned. <i class="v">T</i> = 1 and λ = 0.5 were set after a first attempt with
+<i class="v">T</i> = 2, λ = 1 and plain means lowered debris F1 (Section VI-C); τ = 0.8, δ = 2 and the 5-epoch warm-up
+are starting values. None was compared with other values: the settings were run once at quarter width (seed 0) and
+then used unchanged. F2 also up-weights debris in the unlabelled term (δ = 2), so it is not exactly the sum of D2 and E2.</p>
 
 <div class="tbl"><div class="cap"><span class="no">TABLE III</span><span class="tt">Training Settings</span></div>
 <table><thead><tr><th>Setting</th><th style="text-align:left">Description</th></tr></thead><tbody>
@@ -343,7 +334,7 @@ against the Teacher in Brackets (Classes Sorted by Labelled Validation Pixels)</
 <div class="fcap">Fig. 2. Validation debris F1 and macro-F1 of the EMA weights during 80-epoch label-only training
 (seed 0); dotted lines mark the learning-rate steps at epochs 45 and 65.</div></div>
 <p>At quarter width with labels only (seed 0), the best validation epoch under the 80-epoch recipe was the last one,
-and Fig. 2 shows the smaller students still improving when training stops.
+and Fig. 2 shows that the validation macro-F1 of the quarter-width student was still rising slowly at epoch 80.
 Training for 160 epochs, with the learning-rate steps moved to epochs 90 and 130, raised validation debris F1 from
 29.8 to 44.5 and validation macro-F1 from 42.6 to 60.5. At half width, the 160-epoch label-only student reached
 52.5 ± 5.5 validation debris F1 over three seeds, against 41.5 for the 80-epoch seed-0 run. Longer training was the
@@ -374,7 +365,8 @@ while recall changes little (+2.2 and −1.3).</p>
 <p>Each distillation term alone gives a smaller gain (+2.5 and +4.1 on validation, about +1 on test) that lies within
 the seed spread. The unlabelled-pixel term alone is slightly ahead of the labelled-pixel term, but the difference is
 not meaningful with three seeds; the unlabelled-only setting does have the highest test macro-F1 of the five
-(65.9 ± 1.9).</p>
+(65.9 ± 1.9). F2 also differs from D2 and E2 in the debris boost (δ = 2), so we cannot attribute its gain to combining
+the two terms alone; a run with both terms and δ = 1 was not made.</p>
 
 <div class="fig col"><img src="../../results/fig_half_width_bars.png" alt="Half-width debris F1 per setting">
 <div class="fcap">Fig. 3. Marine debris F1 at half width: mean ± SD (diamonds and bars) and individual seeds
@@ -440,8 +432,8 @@ pixels where it is confident, and for Ship on only 28.7%; for these classes the 
 evidence.</p>
 <p>The unlabelled term is dominated by water. On validation, 65.0% of unlabelled pixels (71.0% on train) pass the 0.8
 threshold. Of those, the teacher labels 90.2% as Marine Water, 5.4% as Turbid Water and only 0.02% as Marine Debris.
-Even with class weighting, the term mainly teaches the student how the teacher scores water and other common
-surfaces, and it provides little direct evidence about debris.</p>
+Even with class weighting, this suggests that the term mostly passes on how the teacher scores water and other
+common surfaces and gives little direct evidence about debris; we did not test this directly.</p>
 
 <h3>8-bit Quantization</h3>
 <p>Table IX shows the change in debris F1 caused by 8-bit quantization. Plain quantization damaged debris much more
@@ -464,12 +456,12 @@ teacher is −0.7 ± 0.7 on both splits, and every class is within 2.3 points of
 
 <h3>Size and Speed</h3>
 <p>Table X and Fig. 5 relate accuracy to size and CPU latency. Eight-bit storage reduces the teacher file by a
-factor of 3.2; the reduction is smaller for small models, because the ONNX file has a fixed overhead of about
-0.6 MB. On the laptop CPU, 8-bit inference gives only a small speed-up for the teacher and the half-width model, and
-it makes the quarter-width model slower, because the quantize and dequantize steps and the 32-bit decoder step cost
-more than they save at this size. On the laptop GPU every width takes 10–15 ms per image, because the models are too
-small to keep the GPU busy; CPU latency is therefore the more useful number for low-power hardware, although neither
-stands in for a real on-board processor.</p>
+factor of 3.2, but a quarter-width ONNX file only by a factor of 1.5 (1.41 MB to 0.91 MB, seed-0 model); we did not
+investigate why. On the laptop CPU, 8-bit inference gives only a small speed-up for the teacher and the half-width
+model, and it makes the quarter-width model slower (13.1 against 10.7 ms). We did not profile the cause; the added
+quantize and dequantize operations and the 32-bit decoder step are possible reasons. On the laptop GPU every width
+takes 10–15 ms per image, so GPU time barely depends on size; we did not investigate why, and we treat CPU latency as
+the more informative number for low-power hardware, although neither stands in for a real on-board processor.</p>
 
 <div class="tbl wide"><div class="cap"><span class="no">TABLE X</span><span class="tt">Size, Accuracy and CPU Latency
 (Size: 32-bit State Dict or 8-bit ONNX File; Latency: ONNX Runtime, Batch 1, Median of 3 × 200 Runs)</span></div>
@@ -496,7 +488,9 @@ times smaller than the 32-bit teacher; 22.1 ms per image on one CPU thread, agai
 debris detections. The teacher-reliability results suggest why. The unlabelled pixels the method uses are almost all
 water and other common surfaces, so the extra signal is mostly about what is not debris, which fits a precision gain
 better than a recall gain. We did not test this explanation directly. Each distillation term alone gave a small and
-noisy gain, and only their combination was consistent across seeds.</p>
+noisy gain, and the combination (F2) was consistent across seeds. F2 also uses the debris boost (δ = 2) that D2 and E2
+do not, and we did not run both terms without it, so we cannot say whether the consistency comes from combining the
+terms or from the boost.</p>
 <p><i>Why not at quarter width?</i> A student with 0.32 M parameters may not have the capacity to match the
 teacher's outputs on both the supervised and the distillation targets. The per-class results at quarter width show
 many classes collapsing whatever the training signal. We did not test this explanation directly either.</p>
@@ -507,34 +501,39 @@ should consider this baseline first; which of the two is preferable depends on w
 are more costly.</p>
 <p><i>Quantization.</i> Plain post-training quantization showed the same "rare classes first" behaviour as width
 reduction. Two standard settings, percentile calibration and keeping the first and last layers in 32-bit, removed
-almost all of the loss. Per-class evaluation is needed to catch this, since macro-F1 alone understated the
+almost all of the loss for the teacher. Per-class evaluation is needed to catch this, since macro-F1 alone understated the
 damage.</p>
 <p><i>Limitations.</i> Three seeds per setting is few, and several of the differences reported here are within seed
 noise. The test split has 973 debris pixels, and debris F1 on test varies by several points between runs, including
-across the five released teachers. The distillation hyperparameters were fixed after one pilot run at quarter width
-and were not tuned at half width; τ was not tuned, and debris ×2 was tested only with factor 2, so other values might
-change the comparison. All students were trained for 160 epochs, twice the official recipe; this applies equally to
+across the five released teachers. The distillation hyperparameters (<i class="v">T</i>,
+λ, τ, δ, warm-up) were not tuned or compared with other values; class weighting, <i class="v">T</i> and λ were changed
+together, so their separate effects are unknown, and debris ×2 was tested only with factor 2, so other values might
+change the comparison. No run combined both distillation terms without the debris boost. All students were trained for 160 epochs, twice the official recipe; this applies equally to
 all compared settings but departs from the published recipe. The ⅛ student was trained only for 80 epochs and with
 labels only, so the smallest size is not covered by the main experiments. The distillation teacher is the strongest
-of the five released checkpoints on validation, and a different teacher might give different results. Finally,
-latency was measured on a laptop CPU and GPU rather than on satellite hardware, and we did not try FPGA deployment,
+of the five released checkpoints on validation, and a different teacher might give different results. The
+8-bit settings were chosen on one teacher checkpoint, with a 200-patch calibration set that we did not vary. The
+teacher-reliability analysis uses labelled pixels; we assume the teacher is similarly reliable on unlabelled pixels,
+which cannot be checked. Finally, latency was measured on a laptop CPU and GPU rather than on satellite hardware, and we did not try FPGA deployment,
 structured pruning [13], quantization-aware training or feature-level distillation.</p>
 
 <!-- ============================ VIII ============================ -->
 <h2>Conclusion</h2>
 <p>We compressed MariNeXt for marine debris segmentation on MADOS and measured, class by class, what was lost. Narrower
-models and plain 8-bit quantization both hurt debris and other rare classes far more than the common water classes,
-and training small students for longer was the largest single improvement. Class-weighted distillation on labelled
+models hurt debris and other rare classes first (at half width the large classes stayed within 3 F1 points; at quarter
+width some large classes also collapsed), plain 8-bit quantization hurt debris far more than the average class, and
+training small students for longer was the largest single improvement. Class-weighted distillation on labelled
 and confident unlabelled pixels made a half-width student consistently better on debris than label-only training,
 and close to the teacher on test, but it did not beat a simple debris-reweighting baseline on validation and gave no
-clear gain at quarter width. Tuned 8-bit post-training quantization was nearly lossless, and the resulting 1.9 MB
+clear gain at quarter width. Tuned 8-bit post-training quantization cost 0.7 debris F1 points for the teacher and 1.4–2.3 for the half-width
+student, and the resulting 1.9 MB
 half-width model runs in about 22 ms per image on one laptop CPU thread. Future work should test these models on real
 low-power hardware, focus the unlabelled-pixel term on non-water pixels, and add more seeds and a larger debris test
 set.</p>
 <p><i>Code availability.</i> All code, configuration files and per-run logs are available at
 https://github.com/javin1106/debris-preserving-model-compression. Each run records its resolved configuration, seed,
-software versions, GPU and git commit, and every table in this paper is generated by a script from the run logs. The
-software environment was Python 3.8, PyTorch 1.11 (CUDA 11.3), mmcv-full 1.6.0, ONNX 1.17.0 and ONNX Runtime 1.19.2,
+software versions, GPU and git commit. The result tables and figures in the repository are generated by scripts from
+the run logs; the tables in this paper were copied from them. The software environment was Python 3.8, PyTorch 1.11 (CUDA 11.3), mmcv-full 1.6.0, ONNX 1.17.0 and ONNX Runtime 1.19.2,
 with the official MariNeXt code included as a git submodule at a fixed commit.</p>
 
 <h2 class="nonum">Acknowledgment</h2>
@@ -567,7 +566,7 @@ integer-arithmetic-only inference," in <i>Proc. IEEE/CVF Conf. Comput. Vis. Patt
 pp. 2704–2713.</p>
 <p><span class="rn">[10]</span>Microsoft, "ONNX Runtime," version 1.19.2. [Online]. Available:
 https://onnxruntime.ai</p>
-<p><span class="rn">[11]</span>MADOS dataset, Zenodo, doi: 10.5281/zenodo.10664073.</p>
+<p><span class="rn">[11]</span>K. Kikaki, I. Kakogeorgiou, I. Hoteit, and K. Karantzalos, "MADOS dataset," Zenodo, version v1, Feb. 2024, doi: 10.5281/zenodo.10664073.</p>
 <p><span class="rn">[12]</span>I. Kakogeorgiou, "MADOS / MariNeXt official code," GitHub. [Online]. Available:
 https://github.com/gkakogeorgiou/mados</p>
 <p><span class="rn">[13]</span>G. Fang <i>et al.</i>, "DepGraph: Towards any structural pruning," in <i>Proc.
